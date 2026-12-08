@@ -17,6 +17,7 @@
     new Date(iso+"T12:00:00").toLocaleDateString(undefined,opts);
   const clamp = (n,min,max) => Math.min(max,Math.max(min,Number(n)||0));
   const fmt = (n) => Number(n||0).toLocaleString(undefined,{maximumFractionDigits:2});
+  const escapeHTML = (value) => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
   const openDB = () => new Promise((resolve,reject) => {
     const req = indexedDB.open(DB_NAME,DB_VERSION);
     req.onupgradeneeded = () => {
@@ -53,10 +54,12 @@
   const sum = (records,key) => records.reduce((n,r)=>n+(Number(r[key])||0),0);
   const dayDiff = (a,b) => Math.max(0,Math.ceil((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000));
   const pct = (n,t) => t>0?Math.min(100,Math.round(n/t*100)):0;
-  const challengeActive = () => todayISO()<=DEADLINE && todayISO()>=state.challenge.start_date;
+  const challengeEnd = () => state?.challenge?.end_date || DEADLINE;
+  const challengeActive = () => todayISO()<=challengeEnd() && todayISO()>=state.challenge.start_date;
 
   async function init(){
     db=await openDB();
+    if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
     state=await get("app","state");
     $("#year").textContent=new Date().getFullYear();
     bindNavigation();
@@ -66,7 +69,6 @@
     await saveState();
     renderAll();
     checkReminder();
-    if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
   }
 
   function bindNavigation(){
@@ -121,14 +123,14 @@
     const records=await getRecords(), today=todayISO(), record=records.find(r=>r.date===today);
     $("#user-name").textContent=state.profile.display_name;
     $("#today-label").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}).toUpperCase();
-    $("#days-left").textContent=dayDiff(today,DEADLINE);
+    $("#days-left").textContent=dayDiff(today,challengeEnd());
     const totalEv=sum(records,"evangelised"), totalConv=sum(records,"converted"), totalPrayer=sum(records,"prayer_hours"), totalChapters=sum(records,"chapters");
     const target=state.challenge.targets;
     const progressItems=[
       ["People evangelised",totalEv,target.evangelised],
       ["Disciples",state.current_disciples,target.disciples],
-      ["Prayer hours",totalPrayer,target.prayer_hours_daily*dayDiff(state.challenge.start_date,DEADLINE)],
-      ["Bible chapters",totalChapters,target.bible_chapters_daily*dayDiff(state.challenge.start_date,DEADLINE)]
+      ["Prayer hours",totalPrayer,target.prayer_hours_daily*(dayDiff(state.challenge.start_date,challengeEnd())+1)],
+      ["Bible chapters",totalChapters,target.bible_chapters_daily*(dayDiff(state.challenge.start_date,challengeEnd())+1)]
     ];
     $("#challenge-progress").innerHTML='<div class="progress-head"><div><span class="eyebrow">CHALLENGE PROGRESS</span><h2>Keep moving forward</h2></div><strong>'+dayDiff(today,DEADLINE)+' days left</strong></div>'+
       progressItems.map(([name,n,t])=>'<div class="progress-head"><span class="progress-caption">'+name+'</span><strong>'+fmt(n)+' / '+fmt(t)+'</strong></div><div class="progress-track"><div class="progress-fill" style="width:'+pct(n,t)+'%"></div></div>').join("");
@@ -162,7 +164,7 @@
 
   async function renderReports(){
     if(!state)return;
-    const records=await getRecords(), totalDays=dayDiff(state.challenge.start_date,DEADLINE)+1;
+    const records=await getRecords(), totalDays=dayDiff(state.challenge.start_date,challengeEnd())+1;
     const start=new Date(state.challenge.start_date+"T12:00:00"), weeks=[];
     for(let i=0;i<totalDays;i+=7){
       const a=new Date(start);a.setDate(a.getDate()+i);
@@ -173,7 +175,7 @@
     }
     const totals={evangelised:sum(records,"evangelised"),converted:sum(records,"converted"),prayer:sum(records,"prayer_hours"),chapters:sum(records,"chapters")};
     const target=state.challenge.targets;
-    let html='<div class="panel report-week"><span class="eyebrow">CHALLENGE SUMMARY</span><h2>'+state.profile.display_name+'’s progress</h2><p class="muted">'+dateLabel(state.challenge.start_date)+' – '+dateLabel(DEADLINE)+'</p><div class="stats-grid">'+
+    let html='<div class="panel report-week"><span class="eyebrow">CHALLENGE SUMMARY</span><h2>'+escapeHTML(state.profile.display_name)+'’s progress</h2><p class="muted">'+dateLabel(state.challenge.start_date)+' – '+dateLabel(challengeEnd())+'</p><div class="stats-grid">'+
       [["Evangelised",totals.evangelised],["Converted",totals.converted],["Prayer hours",fmt(totals.prayer)],["Bible chapters",totals.chapters]].map(([k,v])=>'<div class="stat-card"><span>'+k+'</span><strong>'+v+'</strong></div>').join("")+'</div><p class="fine-print">Current disciples: '+state.current_disciples+' · Days with submitted records: '+records.length+' / '+totalDays+'</p></div>';
     html+='<div class="section-heading"><div><span class="eyebrow">WEEK BY WEEK</span><h2>Weekly reports</h2></div></div>';
     html+=weeks.map((w,i)=>{
@@ -184,7 +186,7 @@
         (dayCount?'<div class="report-bars">'+bars.map(([name,val])=>'<div class="report-bar-row"><span>'+name+'</span><div class="report-bar-track"><div class="report-bar-fill" style="width:'+Math.min(100,val/(Math.max(1,...bars.map(x=>x[1])))*100)+'%"></div></div><strong>'+fmt(val)+'</strong></div>').join("")+'</div>':'<div class="empty-state">No daily records submitted this week.</div>')+
         '<p class="fine-print">Converted: '+t.converted+' · Evangelism: '+t.evangelised+' · Prayer: '+fmt(t.prayer)+' hours · Scripture: '+t.chapters+' chapters</p></article>';
     }).join("");
-    if(todayISO()>DEADLINE) html+='<article class="panel report-week"><span class="eyebrow">CHALLENGE COMPLETE</span><h2>Your final report is ready.</h2><p class="muted">Export or print your final progress. You can start another challenge in a future version of the app.</p></article>';
+    if(todayISO()>challengeEnd()) html+='<article class="panel report-week"><span class="eyebrow">CHALLENGE COMPLETE</span><h2>Your final report is ready.</h2><p class="muted">Export or print your final progress. You can start another challenge in a future version of the app.</p></article>';
     $("#reports-content").innerHTML=html;
   }
   function renderSettings(){
@@ -208,6 +210,7 @@
     }
     state.settings.reminders=e.target.checked;await saveState();
     $("#reminder-status").textContent=e.target.checked?"Reminders enabled while the app is active. Background delivery is not guaranteed.":"Reminders are off.";
+    if(e.target.checked) checkReminder();
     showToast(e.target.checked?"Reminder preference saved.":"Reminders turned off.");
   }
   function checkReminder(){
