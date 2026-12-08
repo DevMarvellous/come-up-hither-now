@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14251d">
+  <meta name="description" content="Track prayer, Scripture, evangelism and discipleship with Come Up Hither NOW!">
+  <title>Come Up Hither NOW!</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" data-page="dashboard" aria-label="Come Up Hither NOW home">
+        <span class="brand-mark">✦</span>
+        <span><strong>COME UP HITHER NOW!</strong><small>WALK WITH PURPOSE</small></span>
+      </a>
+      <button id="menu-toggle" class="icon-button" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <nav id="main-nav" class="main-nav">
+        <button data-page="dashboard" class="nav-link active">Dashboard</button>
+        <button data-page="reports" class="nav-link">Reports</button>
+        <button data-page="backup" class="nav-link">Backup & Export</button>
+        <button data-page="donate" class="nav-link">Donate</button>
+        <button data-page="settings" class="nav-link">Settings</button>
+      </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section id="onboarding" class="onboarding hidden">
+        <div class="onboarding-copy">
+          <span class="eyebrow">A PERSONAL 90-DAY-STYLE CHALLENGE</span>
+          <h1>Come up hither.<br><em>Walk faithfully.</em></h1>
+          <p>Set your goals, record your daily obedience and keep track of the people you reach and disciple.</p>
+          <div class="scripture-quote">“Come up hither, and I will shew thee things which must be hereafter.” <small>— Revelation 4:1 (KJV)</small></div>
+        </div>
+        <form id="setup-form" class="panel setup-form">
+          <div>
+            <span class="eyebrow">YOUR CHALLENGE</span>
+            <h2>Set your targets</h2>
+            <p class="muted">Your challenge starts today and ends March 1, 2027. Your targets are personal.</p>
+          </div>
+          <label>Display name <input name="displayName" maxlength="40" placeholder="What should we call you?" required></label>
+          <div class="form-grid">
+            <label>Target disciples <input name="targetDisciples" type="number" min="0" step="1" value="10" required></label>
+            <label>People to evangelise <input name="targetEvangelised" type="number" min="0" step="1" value="100" required></label>
+            <label>Daily prayer target (hours) <input name="targetPrayer" type="number" min="0" max="24" step="0.25" value="2" required></label>
+            <label>Daily Bible chapters <input name="targetChapters" type="number" min="0" step="1" value="5" required></label>
+          </div>
+          <p class="fine-print">You can change your targets only by starting a new challenge. Daily submissions cannot be edited after they are locked.</p>
+          <button class="button button-primary button-full" type="submit">Begin my challenge <span>→</span></button>
+        </form>
+      </section>
+
+      <section id="page-dashboard" class="page">
+        <div class="welcome-row">
+          <div><span class="eyebrow" id="today-label">YOUR WALK, TODAY</span><h1>Stay faithful, <span id="user-name">friend</span>.</h1><p class="muted">Small acts of obedience, practised consistently.</p></div>
+          <div class="countdown-card"><span>CHALLENGE ENDS</span><strong id="days-left">—</strong><small>March 1, 2027</small></div>
+        </div>
+        <div id="challenge-progress" class="challenge-progress panel"></div>
+        <div class="section-heading"><div><span class="eyebrow">TODAY'S RECORD</span><h2>Daily mission</h2></div><span id="record-status" class="status-pill">Not submitted</span></div>
+        <div id="daily-entry" class="panel daily-panel"></div>
+        <div class="section-heading"><div><span class="eyebrow">YOUR STEWARDSHIP</span><h2>Disciples</h2></div><span class="muted small">Update whenever needed</span></div>
+        <div id="disciples-card" class="panel disciples-card"></div>
+        <div class="section-heading"><div><span class="eyebrow">AT A GLANCE</span><h2>Your progress</h2></div><button class="text-button" data-page="reports">View reports →</button></div>
+        <div id="stats-grid" class="stats-grid"></div>
+        <div class="panel encouragement"><span class="quote-mark">“</span><p>Let us not be weary in well doing: for in due season we shall reap, if we faint not.</p><small>GALATIANS 6:9 · KJV</small></div>
+      </section>
+
+      <section id="page-reports" class="page hidden">
+        <div class="page-intro"><span class="eyebrow">REFLECT AND REVIEW</span><h1>Your reports</h1><p class="muted">See the pattern of your consistency, not just a single day's result.</p></div>
+        <div id="reports-content"></div>
+      </section>
+
+      <section id="page-backup" class="page hidden">
+        <div class="page-intro"><span class="eyebrow">YOUR DATA BELONGS TO YOU</span><h1>Backup & export</h1><p class="muted">Keep a copy of your progress. Your backup will help you move to a future online version.</p></div>
+        <div class="two-column">
+          <article class="panel feature-panel"><div class="feature-icon">⇩</div><h2>Export your backup</h2><p class="muted">Download all challenge settings, daily records and disciple totals in a portable, versioned format.</p><button id="export-json" class="button button-primary">Download JSON backup</button><button id="export-txt" class="button button-secondary">Download TXT backup</button></article>
+          <article class="panel feature-panel"><div class="feature-icon">⇧</div><h2>Restore a backup</h2><p class="muted">Import a backup from this app. Existing local data will be replaced after validation and confirmation.</p><label class="file-picker">Choose backup file <input id="import-file" type="file" accept=".json,.txt,application/json,text/plain"></label><p id="import-status" class="fine-print" aria-live="polite"></p></article>
+        </div>
+        <article class="panel feature-panel"><div class="feature-icon">▤</div><h2>Printable report / PDF</h2><p class="muted">Generate a clean report, then select “Save as PDF” in your browser's print options.</p><button id="print-report" class="button button-secondary">Generate PDF / Print report</button></article>
+        <p class="notice">Your data is stored on this device only. Export a backup before changing phones, browsers or clearing site data.</p>
+      </section>
+
+      <section id="page-donate" class="page hidden">
+        <div class="donate-hero"><span class="eyebrow">GIVE TOWARDS THE WORK</span><h1>Support the mission.</h1><p>Your giving can support the church, ministry and continued development of this platform. Choose where you would like your donation to go.</p></div>
+        <div class="donation-grid">
+          <article class="panel donation-card"><div class="donation-symbol">⌂</div><span class="eyebrow">CHURCH</span><h2>The Believing Generation</h2><p class="muted">Support the church and its work in the community.</p><button class="button button-secondary donation-action" data-beneficiary="church">Donation details coming soon</button></article>
+          <article class="panel donation-card"><div class="donation-symbol">✧</div><span class="eyebrow">MINISTRY</span><h2>Pastor Global P. Sam</h2><p class="muted">Support the pastor and ministry work.</p><button class="button button-secondary donation-action" data-beneficiary="pastor">Donation details coming soon</button></article>
+          <article class="panel donation-card"><div class="donation-symbol">⌘</div><span class="eyebrow">APP DEVELOPMENT</span><h2>Support the developer</h2><p class="muted">Contribute towards maintaining and improving Come Up Hither NOW!</p><button class="button button-secondary donation-action" data-beneficiary="developer">Donation details coming soon</button></article>
+        </div>
+        <p class="notice">Donation/payment details will be added after they have been supplied and verified. No payments are collected by this version of the app.</p>
+      </section>
+
+      <section id="page-settings" class="page hidden">
+        <div class="page-intro"><span class="eyebrow">PREFERENCES</span><h1>Settings</h1><p class="muted">Manage your reminders and local app preferences.</p></div>
+        <div class="panel settings-panel">
+          <div class="setting-row"><div><h2>Daily reminder</h2><p class="muted">Get a browser notification to remember your daily entry. Works when supported and permitted; this version cannot guarantee alerts while fully closed.</p></div><label class="switch"><input id="reminder-toggle" type="checkbox"><span></span></label></div>
+          <div class="setting-row"><div><h2>Reminder time</h2><p class="muted">Choose when to remind you while the app is active.</p></div><input id="reminder-time" type="time" value="20:00"></div>
+          <p id="reminder-status" class="fine-print" aria-live="polite"></p>
+        </div>
+        <div class="panel settings-panel"><h2>Challenge information</h2><div id="challenge-info" class="info-list"></div></div>
+        <div class="panel settings-panel"><h2>Local data</h2><p class="muted">Your records are stored in this browser using IndexedDB. They are not synced to an account or visible to other users in this version.</p><button id="export-from-settings" class="button button-secondary">Export my backup</button></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div><a class="footer-brand" href="#" data-page="dashboard">COME UP HITHER NOW!</a><p>Faithfulness in the everyday.</p></div>
+      <div class="footer-links"><button data-page="reports">Reports</button><button data-page="backup">Backup</button><button data-page="donate">Donate</button><button data-page="settings">Settings</button></div>
+      <small>© <span id="year"></span> Come Up Hither NOW!</small>
+    </footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
