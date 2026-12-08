@@ -136,18 +136,28 @@
     $("#record-status").textContent=record?"Submitted · Locked":"Not submitted";
     $("#record-status").classList.toggle("done",!!record);
     const canSubmit=!record && challengeActive();
-    $("#daily-entry").innerHTML=record?
-      '<div class="locked-message">Your entry for '+dateLabel(today)+' has been submitted and locked. You cannot edit previous days.</div><div class="daily-fields" style="margin-top:14px">'+metricDisplay("People evangelised",record.evangelised)+metricDisplay("People converted",record.converted)+metricDisplay("Prayer hours",record.prayer_hours)+metricDisplay("Bible chapters",record.chapters)+'</div>':
-      canSubmit?'<form id="daily-form"><div class="daily-fields">'+metricInput("evangelised","People evangelised","0","Whole number")+metricInput("converted","People converted","0","Whole number")+metricInput("prayer_hours","Prayer hours","0","Hours today")+metricInput("chapters","Bible chapters","0","Chapters read")+'</div><div class="daily-actions"><span class="fine-print">Submit once today. Your entry locks after submission.</span><button class="button button-primary" type="submit">Submit today&apos;s record →</button></div></form>':
-      '<div class="empty-state">This challenge is not active today. You can review your saved reports and export your data.</div>';
-    const form=$("#daily-form");
-    if(form) form.addEventListener("submit",async e=>{
-      e.preventDefault();const data=new FormData(form);
-      const values={date:today,evangelised:clamp(data.get("evangelised"),0,100000),converted:clamp(data.get("converted"),0,100000),prayer_hours:clamp(data.get("prayer_hours"),0,24),chapters:clamp(data.get("chapters"),0,1000),submitted_at:new Date().toISOString()};
-      if(values.converted>values.evangelised){showToast("Conversions cannot exceed people evangelised today.");return;}
-      if(await get("records",today)){showToast("Today's entry is already locked.");return;}
-      await put("records",values);renderDashboard();renderReports();showToast("Today's record saved and locked.");
-    });
+    const buildDailyForm=(existing=null)=>{
+      $("#daily-entry").innerHTML='<form id="daily-form"><div class="daily-fields">'+
+        metricInput("evangelised","People evangelised","0","Whole number",existing?.evangelised??0)+
+        metricInput("converted","People converted","0","Whole number",existing?.converted??0)+
+        metricInput("prayer_hours","Prayer hours","0","Hours today",existing?.prayer_hours??0)+
+        metricInput("chapters","Bible chapters","0","Chapters read",existing?.chapters??0)+
+        '</div><div class="daily-actions"><span class="fine-print">'+(existing?'You can correct today’s entry. Earlier days remain locked.':'Submit once today. You can correct today’s entry until the day ends.')+'</span><button class="button button-primary" type="submit">'+(existing?'Save today’s changes':'Submit today’s record')+' →</button></div></form>';
+      const form=$("#daily-form");
+      form.addEventListener("submit",async e=>{
+        e.preventDefault();const data=new FormData(form);
+        const values={date:today,evangelised:clamp(data.get("evangelised"),0,100000),converted:clamp(data.get("converted"),0,100000),prayer_hours:clamp(data.get("prayer_hours"),0,24),chapters:clamp(data.get("chapters"),0,1000),submitted_at:new Date().toISOString()};
+        if(values.converted>values.evangelised){showToast("Conversions cannot exceed people evangelised today.");return;}
+        const current=await get("records",today);
+        if(current && !existing){showToast("Today's entry already exists. Use Edit today's entry to change it.");return;}
+        await put("records",values);await renderDashboard();await renderReports();showToast(existing?"Today's changes saved.":"Today's record saved.");
+      });
+    };
+    if(record){
+      $("#daily-entry").innerHTML='<div class="locked-message">Your entry for '+dateLabel(today)+' has been submitted. You can still correct today’s entry; previous days stay locked.</div><div class="daily-fields" style="margin-top:14px">'+metricDisplay("People evangelised",record.evangelised)+metricDisplay("People converted",record.converted)+metricDisplay("Prayer hours",record.prayer_hours)+metricDisplay("Bible chapters",record.chapters)+'</div><button id="edit-today" class="button button-secondary" type="button" style="margin-top:14px">Edit today’s entry</button>';
+      $("#edit-today").addEventListener("click",()=>buildDailyForm(record));
+    } else if(canSubmit) buildDailyForm();
+    else $("#daily-entry").innerHTML='<div class="empty-state">This challenge is not active today. You can review your saved reports and export your data.</div>';
     $("#disciples-card").innerHTML='<div><span class="eyebrow">CURRENT DISCIPLE COUNT</span><div class="disciple-count">'+fmt(state.current_disciples)+'</div><span class="fine-print">Target: '+fmt(target.disciples)+' disciples</span></div><div class="stepper"><button id="disc-minus" aria-label="Remove one disciple">−</button><button id="disc-plus" aria-label="Add one disciple">+</button></div>';
     $("#disc-plus").addEventListener("click",async()=>{state.current_disciples++;await saveState();renderDashboard();});
     $("#disc-minus").addEventListener("click",async()=>{state.current_disciples=Math.max(0,state.current_disciples-1);await saveState();renderDashboard();});
@@ -158,9 +168,18 @@
       ["Bible chapters",totalChapters,"Chapters completed"]
     ].map(([label,n,sub])=>'<div class="stat-card"><span>'+label+'</span><strong>'+n+'</strong><small>'+sub+'</small></div>').join("");
   }
-  function metricInput(name,label,placeholder,hint){return '<div class="metric-field"><label for="'+name+'">'+label+'</label><input id="'+name+'" name="'+name+'" type="number" min="0" '+(name==="prayer_hours"?'max="24" step="0.25"':'step="1"')+' placeholder="'+placeholder+'" value="0" required><small>'+hint+'</small></div>';}
+  function metricInput(name,label,placeholder,hint,value=0){return '<div class="metric-field"><label for="'+name+'">'+label+'</label><input id="'+name+'" name="'+name+'" type="number" min="0" '+(name==="prayer_hours"?'max="24" step="0.25"':'step="1"')+' placeholder="'+placeholder+'" value="'+clamp(value,0,name==="prayer_hours"?24:1000000)+'" required><small>'+hint+'</small></div>';}
   function metricDisplay(label,value){return '<div class="metric-field"><label>'+label+'</label><strong style="font-size:24px;color:var(--forest)">'+fmt(value)+'</strong></div>';}
 
+  function lineChart(title,key,records,unit){
+    const width=620,height=210,left=42,right=14,top=18,bottom=34;
+    const values=records.map(r=>Number(r[key])||0),max=Math.max(1,...values),plotW=width-left-right,plotH=height-top-bottom;
+    const points=values.map((v,i)=>({x:left+(records.length===1?plotW/2:i*plotW/(records.length-1)),y:top+plotH-(v/max)*plotH,v}));
+    const path=points.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+","+p.y.toFixed(1)).join(" ");
+    const labels=records.map((r,i)=>i===0||i===records.length-1||i%Math.ceil(records.length/5)===0?'<text x="'+points[i].x+'" y="'+(height-9)+'" text-anchor="middle">'+dateLabel(r.date,{month:"short",day:"numeric"})+'</text>':"").join("");
+    const dots=points.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="3.5"><title>'+fmt(p.v)+' '+unit+'</title></circle>').join("");
+    return '<article class="panel chart-card"><div class="chart-title"><h3>'+title+'</h3><strong>'+fmt(values.reduce((n,v)=>n+v,0))+' '+unit+' total</strong></div><svg class="progress-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+title+' daily progress line chart"><line x1="'+left+'" y1="'+(top+plotH)+'" x2="'+(width-right)+'" y2="'+(top+plotH)+'" class="chart-axis"/><line x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+(top+plotH)+'" class="chart-axis"/><line x1="'+left+'" y1="'+(top+plotH/2)+'" x2="'+(width-right)+'" y2="'+(top+plotH/2)+'" class="chart-grid"/><text x="'+(left-8)+'" y="'+(top+5)+'" text-anchor="end">'+fmt(max)+'</text><text x="'+(left-8)+'" y="'+(top+plotH+4)+'" text-anchor="end">0</text><path d="'+path+'" class="chart-line"/>'+dots+labels+'</svg></article>';
+  }
   async function renderReports(){
     if(!state)return;
     const records=await getRecords(), totalDays=dayDiff(state.challenge.start_date,challengeEnd())+1;
@@ -173,9 +192,17 @@
       weeks.push({from,to,rs});
     }
     const totals={evangelised:sum(records,"evangelised"),converted:sum(records,"converted"),prayer:sum(records,"prayer_hours"),chapters:sum(records,"chapters")};
+    const chartRecords=records.filter(r=>r.date<=todayISO()).slice(-14);
     const target=state.challenge.targets;
     let html='<div class="panel report-week"><span class="eyebrow">CHALLENGE SUMMARY</span><h2>'+escapeHTML(state.profile.display_name)+'’s progress</h2><p class="muted">'+dateLabel(state.challenge.start_date)+' – '+dateLabel(challengeEnd())+'</p><div class="stats-grid">'+
       [["Evangelised",totals.evangelised],["Converted",totals.converted],["Prayer hours",fmt(totals.prayer)],["Bible chapters",totals.chapters]].map(([k,v])=>'<div class="stat-card"><span>'+k+'</span><strong>'+v+'</strong></div>').join("")+'</div><p class="fine-print">Current disciples: '+state.current_disciples+' · Days with submitted records: '+records.length+' / '+totalDays+'</p></div>';
+    html+='<div class="section-heading"><div><span class="eyebrow">VISUAL PROGRESS</span><h2>Daily progress charts</h2></div></div>';
+    html+=chartRecords.length?'<p class="fine-print chart-note">Showing your latest '+chartRecords.length+' submitted days. Each chart has its own scale because the measurements use different units.</p><div class="chart-grid">'+
+      lineChart("People evangelised","evangelised",chartRecords,"people")+
+      lineChart("People converted","converted",chartRecords,"people")+
+      lineChart("Prayer hours","prayer_hours",chartRecords,"hours")+
+      lineChart("Bible chapters","chapters",chartRecords,"chapters")+
+      '</div>':'<div class="panel empty-state">Submit a daily record to start seeing your progress charts here.</div>';
     html+='<div class="section-heading"><div><span class="eyebrow">WEEK BY WEEK</span><h2>Weekly reports</h2></div></div>';
     html+=weeks.map((w,i)=>{
       const t={evangelised:sum(w.rs,"evangelised"),converted:sum(w.rs,"converted"),prayer:sum(w.rs,"prayer_hours"),chapters:sum(w.rs,"chapters")};
