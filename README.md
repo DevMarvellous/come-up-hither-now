@@ -3,7 +3,7 @@
 A mobile-first Christian spiritual growth, evangelism and discipleship tracker.
 
 ## Current version
-A static Progressive Web App built with HTML, CSS and vanilla JavaScript. User data is stored locally in IndexedDB; there is no account system or remote database.
+A static Progressive Web App built with HTML, CSS and vanilla JavaScript. The public site includes search metadata and structured application information. User data is stored locally in IndexedDB; there is no account system or remote database.
 
 ## Features
 - Personal challenge ending March 1, 2027; each participant starts when they complete onboarding.
@@ -14,7 +14,7 @@ A static Progressive Web App built with HTML, CSS and vanilla JavaScript. User d
 - JSON/TXT backup export and validated backup import for future migration.
 - Printable report (choose Save as PDF in the browser print dialog).
 - Installable PWA with offline app-shell caching.
-- Donation page with separate beneficiaries; payment details are placeholders until supplied.
+- Donation page with one church beneficiary and a transparent developer website credit.
 
 ## Run locally
 Open `index.html` in a local static server. For example:
