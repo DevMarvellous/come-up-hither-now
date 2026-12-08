@@ -105,7 +105,6 @@
     $("#print-report").addEventListener("click",async()=>{await renderReports();navigate("reports");window.print();});
     $("#reminder-toggle").addEventListener("change",toggleReminder);
     $("#reminder-time").addEventListener("change",async e=>{state.settings.reminderTime=e.target.value;await saveState();showToast("Reminder time saved.");});
-    $$(".donation-action").forEach(b=>b.addEventListener("click",()=>showToast("Donation details will be added soon.")));
   }
   function navigate(page){
     $$(".page").forEach(p=>p.classList.add("hidden"));
